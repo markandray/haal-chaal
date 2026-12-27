@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groundedQuote, makeLetter, urgencyFrom } from "../lib/letter.js";
+import { fixAskTell, groundedQuote, makeLetter, urgencyFrom } from "../lib/letter.js";
+import { LANGUAGES } from "../lib/languages.js";
 import { createLimiter } from "../lib/limits.js";
 import { assertAllowed, secretMatches } from "../lib/phone.js";
 import { normalisePhone, parseProfile, parseTranscript } from "../lib/profile.js";
 import { conversationPrompt, greeting } from "../lib/prompts.js";
+import { readNumbered } from "../lib/sarvam.js";
 
 const raw = { elder: "Nani", caller: "Asha", language: "hi-IN", familyLanguage: "en-IN" };
 const transcript = [
@@ -34,12 +36,14 @@ test("transcripts drop unknown roles and empty lines", () => {
 });
 
 test("every greeting says it is an AI and names the family member", () => {
-  const g = greeting({ elder: "Nani", caller: "Asha" });
-  for (const text of Object.values(g)) { assert.match(text, /AI/); assert.match(text, /Asha/); }
+  for (const language of LANGUAGES) {
+    const text = greeting({ elder: "Nani", caller: "Asha", language });
+    for (const word of [/AI/, /Nani/, /Asha/]) assert.match(text, word, language.name);
+  }
 });
 
 test("the prompt skips the question and message when they are empty", () => {
-  const base = { ...raw, language: "Hindi", script: "Devanagari", question: "", message: "" };
+  const base = { ...raw, language: "Hindi", script: "Devanagari", gender: "woman", question: "", message: "" };
   assert.doesNotMatch(conversationPrompt(base), /in your own words/);
   assert.match(conversationPrompt({ ...base, message: "I passed" }), /"I passed"/);
 });
@@ -53,12 +57,34 @@ test("a quote that was never said is replaced with real words", () => {
 test("a possible cry for help comes first", () => {
   assert.equal(urgencyFrom({ needs_help: 0.4, call_today: 0.1 }), "now");
   assert.equal(urgencyFrom({ needs_help: 0.1, call_today: 0.8 }), "today");
-  assert.equal(urgencyFrom({ needs_help: 0.1, call_today: 0.2 }), "week");
+  assert.equal(urgencyFrom({ needs_help: 0.1, call_today: 0.2, scam: 0.1 }), "week");
+  assert.equal(urgencyFrom({ needs_help: 0.1, call_today: 0.2, scam: 0.9 }), "today");
+});
+
+test("a tip never tells the family to ask about themselves", () => {
+  assert.equal(fixAskTell("Ask Nani when you are coming to visit."), "Tell Nani when you are coming to visit.");
+  assert.equal(fixAskTell("Ask Paati if you ate."), "Tell Paati if you ate.");
+  for (const fine of ["Ask Nani what you should bring.", "Ask Nani how the halwa turned out."]) assert.equal(fixAskTell(fine), fine);
+});
+
+test("the letter writer never sees the AI's closing goodbye", async () => {
+  let seen = "";
+  const writeJson = async (_system, user) => { seen = user; return ai.writeJson(); };
+  await makeLetter(parseProfile(raw), [...transcript, { role: "agent", text: "GOODBYE" }], { source: "browser", ai: { ...ai, writeJson } });
+  assert.match(seen, /नमस्ते नानी/);
+  assert.doesNotMatch(seen, /GOODBYE/);
+});
+
+test("numbered translations are matched to their lines", () => {
+  assert.deepEqual(readNumbered("1. Hello\n 2) Come at 5. Bring rice.\n", 2), ["Hello", "Come at 5. Bring rice."]);
+  assert.deepEqual(readNumbered("2: Only this one", 3), ["", "Only this one", ""]);
+  assert.deepEqual(readNumbered(" When will Asha come? ", 1), ["When will Asha come?"]);
+  assert.deepEqual(readNumbered("no numbers", 2), ["", ""]);
 });
 
 const ai = {
   writeJson: async () => ({ summary: ["She made halwa."], quote: "बस ख़ुद आ जाना।", reason: "Ask about the halwa." }),
-  translate: async () => "Just come yourself.",
+  translate: async (texts) => texts.map(() => "Just come yourself."),
   decide: async () => ({ needs_help: 0.01, call_today: 0.9 }),
 };
 
@@ -66,6 +92,17 @@ test("a letter is written from the conversation", async () => {
   const letter = await makeLetter(parseProfile(raw), transcript, { source: "browser", ai });
   assert.equal(letter.quoteTranslated, "Just come yourself.");
   assert.equal(letter.urgency, "today");
+});
+
+test("notes are translated for a family that doesn't read English", async () => {
+  const seen = [];
+  const translate = async (texts, from, to) => { seen.push(`${from.code}>${to.code}`); return texts.map((t) => `[${to.code}] ${t}`); };
+  const profile = parseProfile({ ...raw, language: "mr-IN", familyLanguage: "hi-IN" });
+  const letter = await makeLetter(profile, transcript, { source: "browser", ai: { ...ai, translate } });
+  assert.equal(letter.reason, "[hi-IN] Ask about the halwa.");
+  assert.deepEqual(letter.summary, ["[hi-IN] She made halwa."]);
+  assert.equal(letter.quote, "बस ख़ुद आ जाना।"); // Never translated in place.
+  assert.deepEqual(seen.sort(), ["en-IN>hi-IN", "mr-IN>en-IN", "mr-IN>hi-IN"]);
 });
 
 test("a letter survives Prism and translation failing, but not silence", async () => {

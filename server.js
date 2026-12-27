@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import express from "express";
-import { LANGUAGES, findLanguage } from "./lib/languages.js";
+import { LANGUAGES } from "./lib/languages.js";
 import { makeLetter } from "./lib/letter.js";
 import { createLimiter } from "./lib/limits.js";
 import { missingSettings, assertAllowed, phoneReady, placeCall, readTranscript, secretMatches } from "./lib/phone.js";
@@ -15,9 +15,8 @@ import { openStore } from "./lib/store.js";
 if (existsSync(".env")) process.loadEnvFile(".env");
 
 const LAST_REPLY = 8; // Elder replies before the AI is told to say goodbye.
-const english = /** @type {import("./lib/languages.js").Language} */ (findLanguage("en-IN"));
 const store = openStore(fileURLToPath(new URL("./data/calls.json", import.meta.url)));
-const spend = createLimiter(Number(process.env.DAILY_AI_REQUESTS || 1500));
+const spend = createLimiter(Number(process.env.DAILY_AI_REQUESTS || 400));
 
 const app = express();
 app.disable("x-powered-by");
@@ -25,14 +24,21 @@ app.set("trust proxy", 1);
 app.use(express.static(fileURLToPath(new URL("./public", import.meta.url))));
 const small = express.json({ limit: "200kb" });
 const withAudio = express.json({ limit: "4mb" });
+/**
+ * On Render, visitors arrive through Cloudflare, so req.ip can be a proxy that
+ * many people share. Cloudflare sets this header itself and visitors can't fake
+ * it, but only trust it there.
+ * @param {express.Request} req
+ */
+const visitorOf = (req) => (process.env.RENDER && req.get("cf-connecting-ip")) || req.ip || "unknown";
 /** @type {express.RequestHandler} */
-const limited = (req, _res, next) => { spend(req.ip ?? "unknown"); next(); };
+const limited = (req, _res, next) => { spend(visitorOf(req)); next(); };
 /** @type {Map<string, number[]>} */
 const wrongPasscodes = new Map();
 /** @type {express.RequestHandler} */
 const familyOnly = (req, _res, next) => {
   if (!phoneReady()) throw new UserError("Phone calls aren't set up on this server yet.", 503);
-  const visitor = req.ip ?? "unknown";
+  const visitor = visitorOf(req);
   const misses = (wrongPasscodes.get(visitor) ?? []).filter((t) => Date.now() - t < 10 * 60_000);
   if (misses.length >= 8) throw new UserError("Too many wrong passcodes. Try again in 10 minutes.", 429);
   if (!secretMatches(req.get("x-family-passcode"), "FAMILY_PASSCODE")) {
@@ -41,14 +47,6 @@ const familyOnly = (req, _res, next) => {
   }
   next();
 };
-
-/** @param {import("./lib/profile.js").Profile} profile */
-async function opening(profile) {
-  const lines = greeting(profile);
-  if (profile.language.code === "en-IN") return lines.english;
-  if (profile.language.code === "hi-IN") return lines.hindi;
-  return sarvam.translate(lines.english, english, profile.language);
-}
 
 app.get("/api/config", (_req, res) => {
   res.json({
@@ -61,11 +59,9 @@ app.get("/api/config", (_req, res) => {
 // Browser check-in: the AI speaks first.
 app.post("/api/talk/start", small, limited, async (req, res) => {
   const profile = parseProfile(req.body.profile);
-  const text = await opening(profile);
-  const [audio, translated] = await Promise.all([
-    sarvam.speak(text, profile.language),
-    sarvam.translate(text, profile.language, profile.familyLanguage).catch(() => ""),
-  ]);
+  const text = greeting(profile);
+  const translated = greeting({ ...profile, language: profile.familyLanguage });
+  const audio = await sarvam.speak(text, profile.language);
   res.json({ reply: { role: "agent", text, translated }, audio });
 });
 
@@ -85,15 +81,14 @@ app.post("/api/talk/turn", withAudio, limited, async (req, res) => {
   const heard = { role: /** @type {const} */ ("elder"), text: said };
   const history = [...transcript, heard];
   const replies = history.filter((t) => t.role === "elder").length;
-  const prompt = conversationPrompt({ ...profile, language: language.name, script: language.script })
+  const prompt = conversationPrompt({ ...profile, language: language.name, script: language.script, gender: language.gender })
     + (replies >= LAST_REPLY ? `\n\nThis has been a long call. Say your final goodbye now and write ${END_MARK}.` : "");
 
   const raw = await sarvam.converse(prompt, history);
   const text = raw.replaceAll(END_MARK, "").trim();
-  const [audio, heardTranslated, translated] = await Promise.all([
+  const [audio, [heardTranslated, translated]] = await Promise.all([
     sarvam.speak(text, language),
-    sarvam.translate(said, language, familyLanguage).catch(() => ""),
-    sarvam.translate(text, language, familyLanguage).catch(() => ""),
+    sarvam.translate([said, text], language, familyLanguage, profile).catch(() => ["", ""]),
   ]);
   res.json({
     heard: { ...heard, translated: heardTranslated },
@@ -115,7 +110,7 @@ app.post("/api/phone/calls", small, familyOnly, limited, async (req, res) => {
     throw new UserError(`A call to ${profile.elder} is already under way.`, 409);
   }
   const id = randomUUID();
-  const text = await opening(profile);
+  const text = greeting(profile);
   store.add({ id, at: new Date().toISOString(), status: "calling", profile });
   try {
     await placeCall(profile, id, text);

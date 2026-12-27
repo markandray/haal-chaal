@@ -33,7 +33,8 @@ Open http://localhost:3000. Without an API key you'll see a sample family. To ta
 | **Saaras v4** | Hears the grandparent in the browser check-in | `listen` in `lib/sarvam.js` |
 | **Sarvam 105B** | Holds the conversation and writes the letter | `converse`, `writeJson` |
 | **Bulbul v4 Flash** | Speaks, a little slower than normal | `speak` |
-| **Mayura / Sarvam Translate** | Translates each line and the quote for the family | `translate` |
+| **Sarvam 105B**, again | Translates each line and the quote. It is told who is who, so Asha stays Asha and doesn't become "hope" | `translate` |
+| **Mayura** | Backup translator if 105B is unavailable | `translate` |
 | **Sarvam Prism** | Decides if they need help now, or would love a call today | `decide` |
 | **Voice Agents** | Places the real phone call | `lib/phone.js`, `agent/voice-agent.md` |
 
@@ -41,7 +42,7 @@ Languages: Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi,
 
 ## How it stays honest
 
-- **It always says it's an AI**, who asked it to call, and that the family will hear back. This greeting is fixed text, not written by the model.
+- **It always says it's an AI**, who asked it to call, and that the family will hear back. This greeting is fixed text in each language, not written by the model.
 - **It never invents a quote.** If the model's quote isn't in the transcript, the app uses the person's real words instead.
 - **It doesn't give medical or money advice**, and never asks for an OTP, PIN or bank details.
 - **It stores little.** Browser check-ins are processed by Sarvam and saved only in your browser. For phone calls, the server keeps the last 50 results, which need the family passcode to read.

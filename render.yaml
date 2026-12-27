@@ -1,0 +1,17 @@
+# Render reads this file to put the app online. See https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: haal-chaal
+    runtime: node
+    plan: free
+    region: singapore # The closest region to India.
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/config
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SARVAM_API_KEY
+        sync: false # Render asks for this once. Never write it here.
+      - key: DAILY_AI_REQUESTS
+        value: "400" # About 45 check-ins a day, to protect the Sarvam credits.
