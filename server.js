@@ -1,6 +1,6 @@
 // @ts-check
 import { existsSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { LANGUAGES } from "./lib/languages.js";
@@ -48,8 +48,10 @@ const familyOnly = (req, _res, next) => {
   next();
 };
 
-app.get("/api/config", (_req, res) => {
+app.get("/api/config", (req, res) => {
   res.json({
+    // Lets us check, after a deploy, that visitors are told apart by their own address.
+    visitor: createHash("sha256").update(visitorOf(req)).digest("hex").slice(0, 10),
     live: sarvam.hasKey(),
     phone: phoneReady(),
     languages: LANGUAGES.map(({ code, name, native }) => ({ code, name, native })),
