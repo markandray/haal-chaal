@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Haal-Chaal: a reason to call home</title>
+  <meta name="description" content="A friendly AI phones your grandparent in their language, then writes you a letter with a reason to call them back.">
+  <meta name="theme-color" content="#b01e2b">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23b01e2b'/><path d='M6 11h20v12H6z' fill='%23d3e5f1'/><path d='M6 11l10 7 10-7' fill='none' stroke='%23143a5e' stroke-width='2'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&family=Anek+Devanagari:wght@400..800&family=Anek+Bangla:wght@400..800&family=Anek+Gujarati:wght@400..800&family=Anek+Gurmukhi:wght@400..800&family=Anek+Kannada:wght@400..800&family=Anek+Malayalam:wght@400..800&family=Anek+Odia:wght@400..800&family=Anek+Tamil:wght@400..800&family=Anek+Telugu:wght@400..800&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="band">
+    <div class="wrap band-row">
+      <p class="wordmark">Haal-Chaal <span lang="hi">हाल-चाल</span></p>
+      <button class="ghost" id="open-setup" type="button">Set up your family</button>
+    </div>
+    <div class="wrap">
+      <h1 id="headline"></h1>
+      <p class="lede" id="lede"></p>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <section aria-label="Latest letter" id="letter-slot"></section>
+
+    <div class="side">
+      <section class="panel" aria-labelledby="checkin-title">
+        <h2 id="checkin-title">Send a check-in</h2>
+        <p id="checkin-text"></p>
+        <div class="stack">
+          <button class="primary" id="try-here" type="button">Try it here</button>
+          <button class="secondary" id="phone-them" type="button" hidden></button>
+        </div>
+        <p class="note" id="checkin-note" role="status"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="stamps-title">
+        <h2 id="stamps-title"></h2>
+        <ul class="stamps" id="stamps"></ul>
+      </section>
+
+      <section class="panel" id="past" aria-labelledby="past-title" hidden>
+        <h2 id="past-title">Earlier letters</h2>
+        <ul class="past" id="past-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="call" id="call" aria-labelledby="call-name">
+    <div class="call-head">
+      <div>
+        <h2 id="call-name"></h2>
+        <p id="call-status" role="status"></p>
+      </div>
+      <button class="ghost" id="call-leave" type="button">Leave</button>
+    </div>
+    <ol class="talk" id="talk" aria-live="polite"></ol>
+    <div class="call-foot">
+      <p class="call-error" id="call-error" role="alert" hidden></p>
+      <button class="mic" id="mic" type="button">Tap to speak</button>
+      <form class="typed" id="typed">
+        <label class="sr" for="typed-text">Type a reply</label>
+        <input id="typed-text" autocomplete="off" maxlength="500" placeholder="Or type a reply">
+        <button type="submit">Send</button>
+      </form>
+      <button class="ghost wide" id="call-end" type="button">End the call and get the letter</button>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="setup" aria-labelledby="setup-title">
+    <form id="setup-form">
+      <h2 id="setup-title">Who should Haal-Chaal call?</h2>
+      <label>What you call them <input name="elder" required maxlength="40" placeholder="Nani, Dadu, Ammamma"></label>
+      <label>Your name <input name="caller" required maxlength="40" autocomplete="given-name"></label>
+      <div class="pair">
+        <label>They speak <select name="language" required></select></label>
+        <label>You read <select name="familyLanguage" required></select></label>
+      </div>
+      <label>Something to ask them <span>Optional</span><input name="question" maxlength="200" placeholder="How was the temple trip?"></label>
+      <label>Something to tell them <span>Optional</span><input name="message" maxlength="200" placeholder="I passed my exam!"></label>
+      <label>Their phone number <span>Optional</span><input name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="98765 43210"></label>
+      <p class="note">Ask them first if they're happy to get these calls. These details stay in this browser and are only sent when you start a check-in.</p>
+      <p class="form-error" id="setup-error" role="alert" hidden></p>
+      <div class="actions">
+        <button class="primary" type="submit">Save</button>
+        <button class="secondary" type="button" id="setup-cancel">Cancel</button>
+      </div>
+      <button class="text" type="button" id="setup-clear" hidden>Delete these details and letters</button>
+    </form>
+  </dialog>
+
+  <dialog class="sheet" id="pass" aria-labelledby="pass-title">
+    <form id="pass-form">
+      <h2 id="pass-title"></h2>
+      <p id="pass-text"></p>
+      <label>Family passcode <input name="passcode" type="password" required autocomplete="off"></label>
+      <p class="form-error" id="pass-error" role="alert" hidden></p>
+      <div class="actions">
+        <button class="primary" type="submit" id="pass-go"></button>
+        <button class="secondary" type="button" id="pass-cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
