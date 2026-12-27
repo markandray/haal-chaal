@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fixAskTell, groundedQuote, makeLetter, urgencyFrom } from "../lib/letter.js";
+import { fixReason, groundedQuote, makeLetter, urgencyFrom } from "../lib/letter.js";
 import { LANGUAGES } from "../lib/languages.js";
 import { createLimiter } from "../lib/limits.js";
 import { assertAllowed, secretMatches } from "../lib/phone.js";
@@ -62,9 +62,13 @@ test("a possible cry for help comes first", () => {
 });
 
 test("a tip never tells the family to ask about themselves", () => {
-  assert.equal(fixAskTell("Ask Nani when you are coming to visit."), "Tell Nani when you are coming to visit.");
-  assert.equal(fixAskTell("Ask Paati if you ate."), "Tell Paati if you ate.");
-  for (const fine of ["Ask Nani what you should bring.", "Ask Nani how the halwa turned out."]) assert.equal(fixAskTell(fine), fine);
+  assert.equal(fixReason("Ask Nani when you are coming to visit.", "Nani"), "Tell Nani when you are coming to visit.");
+  assert.equal(fixReason("Ask Paati if you ate.", "Paati"), "Tell Paati if you ate.");
+  for (const fine of ["Ask Nani what you should bring.", "Ask Nani how the halwa turned out."]) assert.equal(fixReason(fine, "Nani"), fine);
+  // Nani's advice is for the reader, so it must never be handed back to Nani.
+  assert.equal(fixReason("Tell Nani to eat on time.", "Nani"), "Tell Nani you got the message.");
+  assert.equal(fixReason("Tell Nani not to drink too much tea.", "Nani"), "Tell Nani you got the message.");
+  for (const fine of ["Tell Nani you will eat on time.", "Tell Nani today is a holiday."]) assert.equal(fixReason(fine, "Nani"), fine);
 });
 
 test("the letter writer never sees the AI's closing goodbye", async () => {
@@ -92,6 +96,12 @@ test("a letter is written from the conversation", async () => {
   const letter = await makeLetter(parseProfile(raw), transcript, { source: "browser", ai });
   assert.equal(letter.quoteTranslated, "Just come yourself.");
   assert.equal(letter.urgency, "today");
+});
+
+test("blank notes never reach the letter", async () => {
+  const writeJson = async () => ({ ...(await ai.writeJson()), summary: ["She made halwa.", " ", ""] });
+  const letter = await makeLetter(parseProfile(raw), transcript, { source: "browser", ai: { ...ai, writeJson, translate: async (texts) => texts } });
+  assert.deepEqual(letter.summary, ["She made halwa."]);
 });
 
 test("notes are translated for a family that doesn't read English", async () => {
