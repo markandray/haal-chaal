@@ -88,15 +88,17 @@ app.post("/api/talk/turn", withAudio, limited, async (req, res) => {
 
   const raw = await sarvam.converse(prompt, history);
   const text = raw.replaceAll(END_MARK, "").trim();
+  const done = raw.includes(END_MARK) || replies >= LAST_REPLY;
+  const moment = replies === 1 && !done ? "start" : "later";
   const [audio, [heardTranslated, translated]] = await Promise.all([
     sarvam.speak(text, language),
-    sarvam.translate([said, text], language, familyLanguage, profile).catch(() => ["", ""]),
+    sarvam.translate([said, text], language, familyLanguage, profile, moment).catch(() => ["", ""]),
   ]);
   res.json({
     heard: { ...heard, translated: heardTranslated },
     reply: { role: "agent", text, translated },
     audio,
-    done: raw.includes(END_MARK) || replies >= LAST_REPLY,
+    done,
   });
 });
 

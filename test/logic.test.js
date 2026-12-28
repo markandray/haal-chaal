@@ -84,6 +84,10 @@ test("numbered translations are matched to their lines", () => {
   assert.deepEqual(readNumbered("2: Only this one", 3), ["", "Only this one", ""]);
   assert.deepEqual(readNumbered(" When will Asha come? ", 1), ["When will Asha come?"]);
   assert.deepEqual(readNumbered("no numbers", 2), ["", ""]);
+  assert.deepEqual(readNumbered("Tell Asha to eat on time.\n\nYes, Nani.\n", 2), ["Tell Asha to eat on time.", "Yes, Nani."]);
+  assert.deepEqual(readNumbered("Tell Asha to eat on time.\n2. Yes, Nani.", 2), ["Tell Asha to eat on time.", "Yes, Nani."]);
+  assert.deepEqual(readNumbered("2. Second\n1. First", 2), ["First", "Second"]);
+  assert.deepEqual(readNumbered("One line\nAnother\nOne too many", 2), ["", ""]);
 });
 
 const ai = {
