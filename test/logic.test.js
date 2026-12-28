@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fixReason, groundedQuote, makeLetter, urgencyFrom } from "../lib/letter.js";
+import { fixReason, groundedQuote, makeLetter, translateNotes, urgencyFrom, usefulNotes } from "../lib/letter.js";
 import { LANGUAGES } from "../lib/languages.js";
 import { createLimiter } from "../lib/limits.js";
 import { assertAllowed, secretMatches } from "../lib/phone.js";
@@ -64,11 +64,35 @@ test("a possible cry for help comes first", () => {
 test("a tip never tells the family to ask about themselves", () => {
   assert.equal(fixReason("Ask Nani when you are coming to visit.", "Nani"), "Tell Nani when you are coming to visit.");
   assert.equal(fixReason("Ask Paati if you ate.", "Paati"), "Tell Paati if you ate.");
+  assert.equal(fixReason("Check if you have eaten.", "Paati"), "Tell Paati if you have eaten.");
   for (const fine of ["Ask Nani what you should bring.", "Ask Nani how the halwa turned out."]) assert.equal(fixReason(fine, "Nani"), fine);
   // Nani's advice is for the reader, so it must never be handed back to Nani.
   assert.equal(fixReason("Tell Nani to eat on time.", "Nani"), "Tell Nani you got the message.");
   assert.equal(fixReason("Tell Nani not to drink too much tea.", "Nani"), "Tell Nani you got the message.");
   for (const fine of ["Tell Nani you will eat on time.", "Tell Nani today is a holiday."]) assert.equal(fixReason(fine, "Nani"), fine);
+  // One tip only: the second half is often the wrong way round.
+  assert.equal(fixReason("Tell Nani you will eat on time and ask when you are visiting.", "Nani"), "Tell Nani you will eat on time.");
+  assert.equal(fixReason("Ask Nani when you are coming, and tell her about the job.", "Nani"), "Tell Nani when you are coming.");
+  for (const fine of ["Check if Nani is hurt and ask a neighbour to go over.", "Ask Nani to sit down and tell you the story."]) assert.equal(fixReason(fine, "Nani"), fine);
+});
+
+test("only the letter's notes are translated as a letter", async () => {
+  const kinds = [];
+  const translate = async (texts, _from, _to, _people, kind) => { kinds.push([texts.length, kind]); return texts; };
+  await makeLetter(parseProfile({ ...raw, language: "mr-IN", familyLanguage: "hi-IN" }), transcript, { source: "browser", ai: { ...ai, translate } });
+  assert.deepEqual(kinds, [[2, undefined], [1, undefined], [2, "notes"]]);
+});
+
+test("a translated letter never renames the grandparent", async () => {
+  const notes = ["Tell Ma you will eat.", "Make time for Ma's call.", "The roses bloomed."];
+  const same = async (/** @type {string[]} */ hidden) => { assert.deepEqual(hidden, ["Tell [NAME] you will eat.", "Make time for [NAME]'s call.", "The roses bloomed."]); return hidden; };
+  assert.deepEqual(await translateNotes(notes, "Ma", same), notes);
+  assert.deepEqual(await translateNotes(notes, "Ma", async () => ["[NAME] से कहो", "अंजलि से बात", ""]), ["Ma से कहो", notes[1], notes[2]]);
+});
+
+test("a letter has no blank or padded notes", () => {
+  const notes = ["Dadu has had a fever since yesterday.", " ", "He did not mention any other issues.", "Dadu didn't say anything else.", "The doctor did not say when he can go out."];
+  assert.deepEqual(usefulNotes(notes, "Dadu"), [notes[0], notes[4]]);
 });
 
 test("the letter writer never sees the AI's closing goodbye", async () => {
@@ -87,6 +111,7 @@ test("numbered translations are matched to their lines", () => {
   assert.deepEqual(readNumbered("Tell Asha to eat on time.\n\nYes, Nani.\n", 2), ["Tell Asha to eat on time.", "Yes, Nani."]);
   assert.deepEqual(readNumbered("Tell Asha to eat on time.\n2. Yes, Nani.", 2), ["Tell Asha to eat on time.", "Yes, Nani."]);
   assert.deepEqual(readNumbered("2. Second\n1. First", 2), ["First", "Second"]);
+  for (const own of ["২. Second\n১. First", "२. Second\n१. First", "௨. Second\n௧. First", "೨. Second\n೧. First"]) assert.deepEqual(readNumbered(own, 2), ["First", "Second"]);
   assert.deepEqual(readNumbered("One line\nAnother\nOne too many", 2), ["", ""]);
 });
 
