@@ -1,7 +1,7 @@
 {
   "name": "haal-chaal",
   "version": "0.1.0",
-  "description": "A friendly AI phones your grandparent in their language, then gives you a reason to call them back.",
+  "description": "A friendly AI chats with your grandparent in their language, then gives you a reason to call them.",
   "type": "module",
   "private": true,
   "engines": {

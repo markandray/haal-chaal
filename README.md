@@ -1,10 +1,12 @@
 # Haal-Chaal (हाल-चाल)
 
-**An AI that phones your grandparent in their language, then gives you a reason to call them back.**
+**An AI that chats with your grandparent in their language, then gives you a reason to call them.**
 
 Built for the Sarvam Year-End Hackathon, track: Call Family More.
 
-Most of us mean to call home more. We don't, because we're busy and we run out of things to say after "how are you?". Haal-Chaal has a short, friendly chat with your grandparent and sends you a letter: something they said, in their own words, and one specific thing to ask when you call. Each real call you make earns a stamp.
+Most of us mean to call home more. We don't, because we're busy and we run out of things to say after "how are you?". Haal-Chaal has a short, friendly chat with your grandparent and sends you a letter: something they said, in their own words, and one specific thing to ask when you call. If they spoke, you can hear them say it, in their own voice. Each real call you make earns a stamp.
+
+Today the chat happens in the browser. Having the AI phone them is built, but not live yet: no real call has been placed.
 
 It's meant to lead to more family calls, not replace them.
 
@@ -38,7 +40,7 @@ Open http://localhost:3000. Without an API key you'll see a sample family. To ta
 | **Sarvam 105B**, again | Translates each line and the quote. It is told who is who, so Asha stays Asha and doesn't become "hope" | `translate` |
 | **Mayura** | Backup translator if 105B is unavailable | `translate` |
 | **Sarvam Prism** | Decides if they need help now, or would love a call today | `decide` |
-| **Voice Agents** | Places the real phone call | `lib/phone.js`, `agent/voice-agent.md` |
+| **Voice Agents** | Will place the real phone call. The agent is built and tested in text chat, but not on a real call | `lib/phone.js`, `agent/voice-agent.md` |
 
 Languages: Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu and English.
 
@@ -47,9 +49,9 @@ Languages: Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi,
 - **It always says it's an AI**, who asked it to call, and that the family will hear back. This greeting is fixed text in each language, not written by the model.
 - **It never invents a quote.** If the model's quote isn't in the transcript, the app uses the person's real words instead.
 - **It doesn't give medical or money advice**, and never asks for an OTP, PIN or bank details.
-- **It stores little.** Browser check-ins are processed by Sarvam and saved only in your browser. For phone calls, the server keeps the last 50 results, which need the family passcode to read.
+- **It stores little.** Browser check-ins are processed by Sarvam and saved only in your browser. That includes one recording, the reply the quote came from; the others are thrown away. For phone calls, the server keeps the last 50 results, which need the family passcode to read.
 
-## Real phone calls
+## Real phone calls (not live yet)
 
 1. Rent a number: Sarvam Voice Agents > Deploy > Phone Numbers > Add Connection > Rent from Sarvam. This needs ID verification.
 2. Create the agent by following [agent/voice-agent.md](agent/voice-agent.md).

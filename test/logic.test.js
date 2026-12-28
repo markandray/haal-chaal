@@ -127,6 +127,17 @@ test("a letter is written from the conversation", async () => {
   assert.equal(letter.urgency, "today");
 });
 
+test("a letter knows which reply its quote came from", async () => {
+  const say = (/** @type {string} */ text) => ({ role: "elder", text });
+  const talk = [transcript[0], say("हाँ बेटा, ठीक हूँ।"), { role: "agent", text: "और?" }, say("कुछ मत लाना, बस ख़ुद आ जाना!"), say("नमस्ते।")];
+  const { quotedReply } = await makeLetter(parseProfile(raw), talk, { source: "browser", ai });
+  assert.equal(quotedReply, 1);
+  const invented = { ...ai, writeJson: async () => ({ ...(await ai.writeJson()), quote: "मैंने यह कभी नहीं कहा" }) };
+  const letter = await makeLetter(parseProfile(raw), talk, { source: "browser", ai: invented });
+  assert.equal(letter.quote, talk[3].text); // The longest real reply, and its own recording.
+  assert.equal(letter.quotedReply, 1);
+});
+
 test("blank notes never reach the letter", async () => {
   const writeJson = async () => ({ ...(await ai.writeJson()), summary: ["She made halwa.", " ", ""] });
   const letter = await makeLetter(parseProfile(raw), transcript, { source: "browser", ai: { ...ai, writeJson, translate: async (texts) => texts } });

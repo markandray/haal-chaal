@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Haal-Chaal: a reason to call home</title>
-  <meta name="description" content="A friendly AI phones your grandparent in their language, then writes you a letter with a reason to call them back.">
+  <meta name="description" content="A friendly AI chats with your grandparent in their language, then writes you a letter with a reason to call them.">
   <meta name="theme-color" content="#b01e2b">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23b01e2b'/><path d='M6 11h20v12H6z' fill='%23d3e5f1'/><path d='M6 11l10 7 10-7' fill='none' stroke='%23143a5e' stroke-width='2'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -74,7 +74,7 @@
 
   <dialog class="sheet" id="setup" aria-labelledby="setup-title">
     <form id="setup-form">
-      <h2 id="setup-title">Who should Haal-Chaal call?</h2>
+      <h2 id="setup-title">Who should Haal-Chaal check in on?</h2>
       <label>What you call them <input name="elder" required maxlength="40" placeholder="Nani, Dadu, Ammamma"></label>
       <label>Your name <input name="caller" required maxlength="40" autocomplete="given-name"></label>
       <div class="pair">
@@ -84,7 +84,7 @@
       <label>Something to ask them <span>Optional</span><input name="question" maxlength="200" placeholder="How was the temple trip?"></label>
       <label>Something to tell them <span>Optional</span><input name="message" maxlength="200" placeholder="I passed my exam!"></label>
       <label>Their phone number <span>Optional</span><input name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="98765 43210"></label>
-      <p class="note">Ask them first if they're happy to get these calls. These details stay in this browser and are only sent when you start a check-in.</p>
+      <p class="note">Ask them first if they're happy to have these chats. These details stay in this browser and are only sent when you start a check-in.</p>
       <p class="form-error" id="setup-error" role="alert" hidden></p>
       <div class="actions">
         <button class="primary" type="submit">Save</button>

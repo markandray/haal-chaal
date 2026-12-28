@@ -8,11 +8,12 @@ export async function unlockSound() {
   await context.resume();
 }
 
+const bytesOf = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+
 /** Plays base64 audio. Resolves when it ends or is stopped. */
 export async function play(base64) {
   stopPlaying();
-  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  const buffer = await context.decodeAudioData(bytes.buffer);
+  const buffer = await context.decodeAudioData(bytesOf(base64).buffer);
   const source = context.createBufferSource();
   source.buffer = buffer;
   source.connect(context.destination);
@@ -25,6 +26,9 @@ export function stopPlaying() {
   try { playing?.stop(); } catch { /* It had already ended. */ }
   playing = undefined;
 }
+
+/** A recording made by `record`, ready to play. A browser can always play its own format this way. */
+export const soundFrom = ({ audio, mime }) => new Audio(URL.createObjectURL(new Blob([bytesOf(audio)], { type: mime })));
 
 export const canRecord = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 

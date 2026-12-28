@@ -63,6 +63,11 @@ h1 { font-size: clamp(2.1rem, 5.5vw, 3.4rem); font-weight: 700; font-stretch: 92
 .letter blockquote { margin: 1.4rem 0 0; }
 .letter blockquote p { font-size: clamp(1.6rem, 4.2vw, 2.35rem); font-weight: 600; line-height: 1.38; text-wrap: pretty; }
 .letter blockquote footer { margin-top: .6rem; font-size: 1.125rem; max-width: 48ch; }
+.hear { display: inline-flex; align-items: center; gap: .6rem; margin-top: 1rem; background: var(--white); color: var(--ink); }
+.hear:hover:enabled { background: #eef5fa; }
+.hear::before { content: ""; width: .8rem; height: .95rem; background: var(--red); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.hear.on::before { height: .8rem; clip-path: none; }
+.hear:disabled::before { content: none; }
 .letter .facts { margin-top: 1.5rem; padding-top: 1.2rem; border-top: 1.5px dashed var(--letter-line); display: grid; gap: .3rem; color: var(--text); max-width: 56ch; }
 .reason { margin-top: 1.5rem; font-size: 1.25rem; font-weight: 600; max-width: 44ch; }
 .reason small { display: block; font-size: 1rem; font-weight: 400; color: #40627e; }

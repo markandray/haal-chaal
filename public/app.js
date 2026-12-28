@@ -1,5 +1,6 @@
+import { keepRecordings, loadRecording, saveRecording } from "./recordings.js";
 import { sampleLetter, sampleProfile, sampleTranscript } from "./sample.js";
-import { canRecord, play, record, stopPlaying, unlockSound } from "./voice.js";
+import { canRecord, play, record, soundFrom, stopPlaying, unlockSound } from "./voice.js";
 
 const $ = (id) => document.getElementById(id);
 const KEY = "haal-chaal";
@@ -16,6 +17,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } c
 
 let config = { live: false, phone: false, languages: [] };
 let openLetterId = null;
+let hearing = null; // The recording being played from a letter.
 const profile = () => state.profile ?? sampleProfile;
 const isSample = () => !state.profile;
 const languageName = (code) => config.languages.find((l) => l.code === code)?.name ?? "their language";
@@ -76,9 +78,10 @@ function render({ arriving = false } = {}) {
   $("open-setup").textContent = isSample() ? "Set up your family" : "Edit details";
   $("headline").textContent = letter ? `A letter from ${letter.elder}` : `Find out how ${p.elder} is doing`;
   $("lede").textContent = isSample()
-    ? "Haal-Chaal is an AI that phones your grandparent, chats in their language, and gives you a reason to call back. This is a sample family."
+    ? "Haal-Chaal is an AI that chats with your grandparent in their language, then gives you a reason to call. This is a sample family."
     : letter ? "Here's what they said, and a good reason to call." : `Send a check-in, and ${p.elder}'s words will arrive here as a letter.`;
 
+  hearing?.pause();
   $("letter-slot").replaceChildren(letter ? letterCard(letter, arriving) : emptyLetter(p));
 
   $("checkin-text").textContent = `It chats with ${p.elder} in ${languageName(p.language)} for about two minutes. It always says it's an AI.`;
@@ -123,7 +126,8 @@ function letterCard(letter, arriving) {
     label && el("p", { class: `urgent ${letter.urgency}` }, label),
     el("blockquote", {},
       el("p", { lang: letter.language }, letter.quote),
-      letter.quoteTranslated && el("footer", {}, letter.quoteTranslated)),
+      letter.quoteTranslated && el("footer", {}, letter.quoteTranslated),
+      hearButton(letter)),
     el("p", { class: "reason" }, el("small", {}, "When you call"), letter.reason),
     el("div", { class: "letter-actions" },
       phone
@@ -135,6 +139,31 @@ function letterCard(letter, arriving) {
       el("ol", {}, ...letter.transcript.map((t) => el("li", {},
         el("b", {}, t.role === "elder" ? `${letter.elder}: ` : "Haal-Chaal: "),
         el("bdi", { lang: letter.language }, t.text), t.translated && el("span", {}, t.translated))))));
+}
+
+/** Plays the reply the quote came from. Hidden if it was typed, or its recording is gone. */
+function hearButton(letter) {
+  const label = `Hear ${letter.elder} say it`;
+  const button = el("button", { class: "hear", type: "button", hidden: true }, label);
+  // Loaded before the tap, because phones only allow sound that starts right on it.
+  loadRecording(letter.id).then((recording) => {
+    if (!recording || !button.isConnected) return;
+    const sound = soundFrom(recording);
+    const show = () => {
+      button.classList.toggle("on", !sound.paused);
+      button.textContent = sound.paused ? label : "Stop";
+    };
+    sound.onplay = sound.onpause = show;
+    sound.onerror = () => { button.disabled = true; button.textContent = "This recording won't play in this browser"; };
+    button.onclick = () => {
+      if (!sound.paused) return sound.pause();
+      hearing = sound;
+      sound.currentTime = 0;
+      sound.play().catch(() => { /* Stopped before it began, or onerror has said why. */ });
+    };
+    button.hidden = false;
+  });
+  return button;
 }
 
 function noNumber() {
@@ -155,11 +184,14 @@ function logCall() {
 function addLetter(letter) {
   if (state.letters.some((l) => l.id === letter.id)) return;
   state.letters = [letter, ...state.letters].slice(0, 30);
+  tidyRecordings();
   openLetterId = letter.id;
   save();
   render({ arriving: true });
   scrollTo({ top: 0 });
 }
+
+const tidyRecordings = () => keepRecordings(state.letters.map((l) => l.id));
 
 // ---------- Setup ----------
 function openSetup() {
@@ -178,9 +210,10 @@ function openSetup() {
 $("open-setup").onclick = openSetup;
 $("setup-cancel").onclick = () => $("setup").close();
 $("setup-clear").onclick = () => {
-  if (!confirm("Delete these details, letters and stamps from this browser?")) return;
+  if (!confirm("Delete these details, letters, recordings and stamps from this browser?")) return;
   state = { ...blank, letters: [], calls: [] };
   save();
+  tidyRecordings();
   $("setup").close();
   render();
 };
@@ -192,7 +225,10 @@ $("setup-form").onsubmit = (event) => {
     return showError($("setup-error"), new Error("That phone number doesn't look right. Use a 10-digit number, or add the country code."));
   }
   // Letters and stamps belong to one person, so a new person starts fresh.
-  if (state.profile?.elder !== next.elder) state = { ...blank, letters: [], calls: [] };
+  if (state.profile?.elder !== next.elder) {
+    state = { ...blank, letters: [], calls: [] };
+    tidyRecordings();
+  }
   state.profile = next;
   save();
   $("setup").close();
@@ -225,7 +261,9 @@ function addTurn(turn) {
 
 $("try-here").onclick = async () => {
   const p = profile();
-  session = { profile: config.live ? p : sampleProfile, transcript: [], live: config.live };
+  // recordings: one for each of their replies, or null if it was typed.
+  session = { profile: config.live ? p : sampleProfile, transcript: [], recordings: [], live: config.live };
+  hearing?.pause();
   $("call-name").textContent = config.live ? `Haal-Chaal is calling ${p.elder}` : "Sample call with Nani";
   $("call-end").textContent = config.live ? "End the call and get the letter" : isSample() ? "Skip to the letter" : "End the sample";
   $("talk").replaceChildren();
@@ -278,6 +316,7 @@ async function sendTurn(input) {
   try {
     const { heard, reply, audio, done } = await api("/api/talk/turn", { profile: mine.profile, transcript: mine.transcript, ...input });
     if (session !== mine) return;
+    mine.recordings.push(input.audio ? input : null);
     addTurn(heard);
     addTurn(reply);
     await sayAloud(mine, audio, done);
@@ -335,6 +374,9 @@ async function finishCall() {
     const letter = await api("/api/letters", { profile: mine.profile, transcript: mine.transcript });
     if (session !== mine) return;
     closeCall();
+    // Only the quoted reply is kept. The other recordings are thrown away here.
+    const recording = mine.recordings[letter.quotedReply];
+    if (recording) await saveRecording(letter.id, recording);
     addLetter(letter);
   } catch (error) {
     failCall(error);
