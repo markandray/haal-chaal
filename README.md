@@ -14,7 +14,15 @@ It's meant to lead to more family calls, not replace them.
 
 **Live: https://haal-chaal-13pc.onrender.com** (after a quiet spell, the first visit takes about a minute to load)
 
-You need [Node.js](https://nodejs.org) 20.12 or newer.
+To run it yourself, you need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 20.12 or newer.
+
+```bash
+git clone https://github.com/markandray/haal-chaal.git
+```
+
+```bash
+cd haal-chaal
+```
 
 ```bash
 npm install
